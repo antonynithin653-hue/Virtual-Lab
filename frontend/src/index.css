@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-500: #3b82f6;
+  --color-primary-600: #2563eb;
+  --color-primary-700: #1d4ed8;
+  --color-accent-500: #8b5cf6;
+  --color-accent-600: #7c3aed;
+  --font-sans: 'Inter', system-ui, sans-serif;
+}
+
+:root {
+  --accent: 59 130 246;
+  --accent-dark: 96 165 250;
+}
+
+/* Accent utility classes — change globally via JS */
+.btn-accent {
+  background-color: rgb(var(--accent));
+  color: white;
+}
+.btn-accent:hover {
+  background-color: rgb(var(--accent) / 0.85);
+}
+.text-accent {
+  color: rgb(var(--accent));
+}
+.dark .text-accent {
+  color: rgb(var(--accent-dark));
+}
+.border-accent {
+  border-color: rgb(var(--accent));
+}
+.bg-accent-soft {
+  background-color: rgb(var(--accent) / 0.1);
+}
+.ring-accent:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px rgb(var(--accent) / 0.5);
+}
+
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+html.dark body {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+/* CodeMirror editor overrides */
+.cm-editor {
+  height: 100%;
+  font-size: 14px;
+}
+
+.cm-scroller {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace !important;
+}
+
+/* Smooth scrollbar */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+.dark ::-webkit-scrollbar-thumb { background: #334155; }
