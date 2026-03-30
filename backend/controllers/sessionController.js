@@ -16,9 +16,13 @@ exports.createSession = async (req, res) => {
     const expiresAt = new Date(Date.now() + durationHours * 60 * 60 * 1000);
     const session = await TestSession.create({ title, subject, lab: labId, teacher: req.user._id, expiresAt, passingScore });
 
+    const baseUrl = process.env.FRONTEND_URL || 
+      (req.headers['x-forwarded-proto'] ? `${req.headers['x-forwarded-proto']}://${req.headers['x-forwarded-host']}` : null) ||
+      `${req.protocol}://${req.get('host')}`;
+
     res.status(201).json({
       session,
-      joinLink: `${req.headers['x-forwarded-host'] ? 'https://' + req.headers['x-forwarded-host'] : (process.env.FRONTEND_URL || 'http://localhost:5000')}/session/join/${session.token}`,
+      joinLink: `${baseUrl}/session/join/${session.token}`,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
