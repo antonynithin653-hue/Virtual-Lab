@@ -87,13 +87,11 @@ exports.updateProgress = async (req, res) => {
     const existing = progress.progress.find((p) => p.experimentId === experimentId);
     if (existing) {
       existing.attempts += 1;
-      const prevScore = existing.score;
       existing.score = Math.max(existing.score, score);
       existing.completed = existing.score >= 60;
-      existing.lastAttempt = new Date();
-      // Only add time for new attempts, not re-runs of same experiment
-      if (existing.attempts === 1) progress.totalTimeSpent += timeTaken;
       existing.timeTaken = timeTaken;
+      existing.lastAttempt = new Date();
+      progress.totalTimeSpent += timeTaken;
     } else {
       progress.progress.push({ experimentId, score, timeTaken, completed: score >= 60, attempts: 1, lastAttempt: new Date() });
       progress.totalTimeSpent += timeTaken;

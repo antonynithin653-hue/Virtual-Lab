@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { sessionAPI, labsAPI } from '../services/api';
-import { Link2, Copy, Trash2, Users, FlaskConical, Plus, X, CheckCircle2, Clock, Award, Share2, BarChart3, TrendingUp, TrendingDown, Target, Download } from 'lucide-react';
+import { Link2, Copy, Trash2, Users, FlaskConical, Plus, X, CheckCircle2, Clock, Award, Share2, BarChart3, TrendingUp, TrendingDown, Target, Download, Video } from 'lucide-react';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, ArcElement, Title, Tooltip, Legend } from 'chart.js';
 import toast from 'react-hot-toast';
+import TeacherMonitor from '../components/TeacherMonitor';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Title, Tooltip, Legend);
 
@@ -14,6 +15,7 @@ export default function TeacherPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [selectedSession, setSelectedSession] = useState(null);
   const [results, setResults] = useState(null);
+  const [showMonitor, setShowMonitor] = useState(false);
   const [form, setForm] = useState({ title: '', subject: '', labId: '', durationHours: 2, passingScore: 60 });
   const [creating, setCreating] = useState(false);
 
@@ -45,7 +47,13 @@ export default function TeacherPage() {
     }
   };
 
-  const getPublicLink = (session) => session.joinLink || `${window.location.origin}/session/join/${session.token}`;
+  const getPublicLink = (session) => {
+    // Use stored joinLink if it's a proper https URL (ngrok), else fallback to current origin
+    if (session.joinLink && session.joinLink.startsWith('https://')) {
+      return session.joinLink;
+    }
+    return `${window.location.origin}/session/join/${session.token}`;
+  };
 
   const copyLink = (session) => {
     navigator.clipboard.writeText(getPublicLink(session));
@@ -53,13 +61,15 @@ export default function TeacherPage() {
   };
 
   const shareWhatsApp = (session) => {
-    const link = getPublicLink(session);
-    window.open(`https://wa.me/?text=${encodeURIComponent(link)}`);
+    const previewLink = `${process.env.VITE_API_URL || 'https://diana-twinborn-ngoc.ngrok-free.dev'}/api/sessions/preview/${session.token}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(previewLink)}`, '_blank');
   };
 
   const shareGmail = (session) => {
     const link = getPublicLink(session);
-    window.open(`mailto:?subject=${encodeURIComponent(`Virtual Lab Session: ${session.title}`)}&body=${encodeURIComponent(`Join the Virtual Lab session:\n\n${session.title}\n\n${link}`)}`);
+    const subject = encodeURIComponent(`Virtual Lab Session: ${session.title}`);
+    const body = encodeURIComponent(`Join the Virtual Lab session: ${session.title}\n\n${link}`);
+    window.open(`mailto:?subject=${subject}&body=${body}`, '_blank');
   };
 
   const handleDelete = async (id) => {
@@ -316,7 +326,7 @@ export default function TeacherPage() {
               <h1 className="text-2xl font-bold text-slate-900 dark:text-white mb-1">{results.title}</h1>
               <p className="text-slate-500 dark:text-slate-400">{results.subject} · {results.lab?.title}</p>
             </div>
-            {subs.length > 0 && subs.every(s => s.status === 'completed') && (
+          {subs.length > 0 && subs.every(s => s.status === 'completed') && (
               <button
                 onClick={() => downloadAnalytics(results)}
                 className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-xl font-medium text-sm transition-colors shadow-sm"
@@ -411,7 +421,7 @@ export default function TeacherPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-700/50">
-                    {['Student', 'Status', 'Score', 'Result', 'Submitted At', 'Certificate'].map((h) => (
+                    {['Student', 'Status', 'Score', 'Result', 'Violations', 'Submitted At', 'Certificate'].map((h) => (
                       <th key={h} className="text-left px-6 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{h}</th>
                     ))}
                   </tr>
@@ -449,6 +459,11 @@ export default function TeacherPage() {
                           }`}>{s.quizScore >= (results.passingScore || 60) ? '✓ Pass' : '✗ Fail'}</span>
                         ) : <span className="text-slate-400 text-xs">—</span>}
                       </td>
+                      <td className="px-6 py-4">
+                        <span className={`text-xs font-bold ${s.violations > 0 ? 'text-red-500' : 'text-slate-400'}`}>
+                          {s.violations > 0 ? `⚠️ ${s.violations}` : '—'}
+                        </span>
+                      </td>
                       <td className="px-6 py-4 text-slate-500 dark:text-slate-400 text-xs">
                         {s.quizSubmittedAt ? new Date(s.quizSubmittedAt).toLocaleString('en-IN') : '—'}
                       </td>
@@ -467,6 +482,7 @@ export default function TeacherPage() {
   }
 
   return (
+    <>
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 py-10 px-4">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between mb-8">
@@ -578,6 +594,11 @@ export default function TeacherPage() {
                       <button onClick={() => viewResults(s)} className="flex items-center gap-1.5 text-xs bg-violet-50 dark:bg-violet-900/20 text-violet-600 dark:text-violet-400 px-3 py-1.5 rounded-lg hover:bg-violet-100 dark:hover:bg-violet-900/40 transition-colors font-medium">
                         <Users className="w-3.5 h-3.5" /> Results
                       </button>
+                      {!expired && (
+                        <button onClick={() => { setSelectedSession(s); setShowMonitor(true); }} className="flex items-center gap-1.5 text-xs bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-3 py-1.5 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors font-medium">
+                          <Video className="w-3.5 h-3.5" /> Monitor
+                        </button>
+                      )}
                       <button onClick={() => handleDelete(s._id)} className="flex items-center gap-1.5 text-xs bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 px-3 py-1.5 rounded-lg hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors font-medium">
                         <Trash2 className="w-3.5 h-3.5" /> Delete
                       </button>
@@ -590,5 +611,12 @@ export default function TeacherPage() {
         )}
       </div>
     </div>
+    {showMonitor && selectedSession && (
+      <TeacherMonitor
+        sessionToken={selectedSession.token}
+        onClose={() => { setShowMonitor(false); setSelectedSession(null); }}
+      />
+    )}
+    </>
   );
 }

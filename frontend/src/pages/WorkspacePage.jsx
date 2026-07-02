@@ -29,9 +29,11 @@ export default function WorkspacePage() {
   const textareaRef = useRef(null);
   const outputRef = useRef(null);
 
+  const startTimeRef = useRef(Date.now());
+
   useEffect(() => {
     labsAPI.getById(id)
-      .then(({ data }) => { setLab(data); setCode(data.starterCode || ''); })
+      .then(({ data }) => { setLab(data); setCode(data.starterCode || ''); startTimeRef.current = Date.now(); })
       .catch(() => toast.error('Failed to load lab'))
       .finally(() => setLoading(false));
   }, [id]);
@@ -44,7 +46,12 @@ export default function WorkspacePage() {
     try {
       const { data } = await labsAPI.runCode({ code, language });
       setOutput(`${data.output}\n\n⏱ Time: ${data.executionTime}  💾 Memory: ${data.memoryUsed}`);
-      await dashboardAPI.updateProgress({ experimentId: id, score: 85, timeTaken: 45 });
+      // Calculate real time spent in minutes since lab was opened
+      const timeTaken = Math.max(1, Math.round((Date.now() - startTimeRef.current) / 60000));
+      // Score based on whether output matches expected or has no errors
+      const hasError = data.output?.toLowerCase().includes('error') || data.output?.toLowerCase().includes('traceback');
+      const score = hasError ? 40 : 85;
+      await dashboardAPI.updateProgress({ experimentId: id, score, timeTaken });
       toast.success('Code executed successfully!');
     } catch {
       setOutput('❌ Execution failed. Check your code and try again.');

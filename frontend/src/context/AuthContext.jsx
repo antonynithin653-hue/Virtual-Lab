@@ -4,26 +4,35 @@ import { authAPI } from '../services/api';
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  // On app load, validate token and restore session
+  useEffect(() => {
+    const token = localStorage.getItem('vlab_token');
     const saved = localStorage.getItem('vlab_user');
-    return saved ? JSON.parse(saved) : null;
-  });
-  const [loading, setLoading] = useState(false);
+    if (!token || !saved) { setLoading(false); return; }
+    // Validate token with backend
+    authAPI.getMe()
+      .then(({ data }) => {
+        const u = { ...JSON.parse(saved), ...data.user };
+        localStorage.setItem('vlab_user', JSON.stringify(u));
+        setUser(u);
+      })
+      .catch(() => {
+        // Token invalid/expired — clear and force re-login
+        localStorage.removeItem('vlab_token');
+        localStorage.removeItem('vlab_user');
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   const login = async (credentials) => {
     const { data } = await authAPI.login(credentials);
     localStorage.setItem('vlab_token', data.token);
     localStorage.setItem('vlab_user', JSON.stringify(data.user));
     setUser(data.user);
-    // Sync avatar from DB
-    try {
-      const { data: profile } = await authAPI.getMe();
-      if (profile.user?.avatar) {
-        const u = { ...data.user, avatar: profile.user.avatar };
-        localStorage.setItem('vlab_user', JSON.stringify(u));
-        setUser(u);
-      }
-    } catch {}
     return data;
   };
 

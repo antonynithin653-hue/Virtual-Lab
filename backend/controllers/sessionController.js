@@ -4,7 +4,6 @@ const Quiz = require('../models/Quiz');
 const Certificate = require('../models/Certificate');
 const crypto = require('crypto');
 
-// Admin: Create session
 exports.createSession = async (req, res) => {
   try {
     const { title, subject, labId, durationHours = 2, passingScore = 60 } = req.body;
@@ -16,20 +15,16 @@ exports.createSession = async (req, res) => {
     const expiresAt = new Date(Date.now() + durationHours * 60 * 60 * 1000);
     const session = await TestSession.create({ title, subject, lab: labId, teacher: req.user._id, expiresAt, passingScore });
 
-    const baseUrl = process.env.FRONTEND_URL || 
+    const baseUrl = process.env.FRONTEND_URL ||
       (req.headers['x-forwarded-proto'] ? `${req.headers['x-forwarded-proto']}://${req.headers['x-forwarded-host']}` : null) ||
       `${req.protocol}://${req.get('host')}`;
 
-    res.status(201).json({
-      session,
-      joinLink: `${baseUrl}/session/join/${session.token}`,
-    });
+    res.status(201).json({ session, joinLink: `${baseUrl}/session/join/${session.token}` });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
-// Admin: Get all sessions
 exports.getSessions = async (req, res) => {
   try {
     const sessions = await TestSession.find({ teacher: req.user._id })
@@ -41,7 +36,6 @@ exports.getSessions = async (req, res) => {
   }
 };
 
-// Admin: Get session results
 exports.getSessionResults = async (req, res) => {
   try {
     const session = await TestSession.findById(req.params.id)
@@ -55,7 +49,6 @@ exports.getSessionResults = async (req, res) => {
   }
 };
 
-// Admin: Delete session
 exports.deleteSession = async (req, res) => {
   try {
     await TestSession.findByIdAndDelete(req.params.id);
@@ -65,19 +58,15 @@ exports.deleteSession = async (req, res) => {
   }
 };
 
-// Student: Get session info by token
 exports.joinSession = async (req, res) => {
   try {
-    const session = await TestSession.findOne({ token: req.params.token })
-      .populate('lab');
+    const session = await TestSession.findOne({ token: req.params.token }).populate('lab');
     if (!session) return res.status(404).json({ message: 'Invalid session link' });
     if (!session.isActive) return res.status(400).json({ message: 'This session has been closed by the teacher' });
     if (new Date() > session.expiresAt) return res.status(400).json({ message: 'This session has expired' });
 
-    // Check if already submitted
     const existing = session.submissions.find(s => s.student.toString() === req.user._id.toString());
 
-    // Get quiz (hide answers)
     let quiz = await Quiz.findOne({ labId: session.lab._id });
     if (!quiz) {
       quiz = await Quiz.create({
@@ -96,14 +85,7 @@ exports.joinSession = async (req, res) => {
     };
 
     res.json({
-      session: {
-        _id: session._id,
-        title: session.title,
-        subject: session.subject,
-        expiresAt: session.expiresAt,
-        passingScore: session.passingScore,
-        lab: session.lab,
-      },
+      session: { _id: session._id, title: session.title, subject: session.subject, expiresAt: session.expiresAt, passingScore: session.passingScore, lab: session.lab },
       quiz: safeQuiz,
       submission: existing || null,
     });
@@ -112,7 +94,6 @@ exports.joinSession = async (req, res) => {
   }
 };
 
-// Student: Submit lab code
 exports.submitLab = async (req, res) => {
   try {
     const { token, labCode } = req.body;
@@ -135,7 +116,6 @@ exports.submitLab = async (req, res) => {
   }
 };
 
-// Student: Submit quiz + auto grade + issue certificate
 exports.submitQuiz = async (req, res) => {
   try {
     const { token, answers } = req.body;
@@ -147,7 +127,6 @@ exports.submitQuiz = async (req, res) => {
     if (!sub) return res.status(400).json({ message: 'Please submit the lab first' });
     if (sub.status === 'completed') return res.status(400).json({ message: 'Already submitted' });
 
-    // Grade quiz
     const quiz = await Quiz.findOne({ labId: session.lab._id });
     let correct = 0;
     const results = quiz.questions.map((q, i) => {
@@ -162,7 +141,6 @@ exports.submitQuiz = async (req, res) => {
     sub.quizSubmittedAt = new Date();
     sub.status = 'completed';
 
-    // Issue certificate if passed
     let certificate = null;
     if (score >= session.passingScore) {
       const certId = `VLAU-${session.token}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -184,6 +162,19 @@ exports.submitQuiz = async (req, res) => {
 
     await session.save();
     res.json({ score, correct, total: quiz.questions.length, results, passed: score >= session.passingScore, certificate });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.updateViolations = async (req, res) => {
+  try {
+    const { token, violations } = req.body;
+    const session = await TestSession.findOne({ token });
+    if (!session) return res.status(404).json({ message: 'Session not found' });
+    const sub = session.submissions.find(s => s.student.toString() === req.user._id.toString());
+    if (sub) { sub.violations = violations; await session.save(); }
+    res.json({ message: 'Violations updated' });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

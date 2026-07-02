@@ -12,6 +12,7 @@ const submissionSchema = new mongoose.Schema({
   quizSubmittedAt: Date,
   status: { type: String, enum: ['joined', 'lab_done', 'completed'], default: 'joined' },
   certificateId: { type: String, default: '' },
+  violations: { type: Number, default: 0 },
 }, { timestamps: true });
 
 const testSessionSchema = new mongoose.Schema({

@@ -19,7 +19,13 @@ exports.sendRegisterOTP = async (req, res) => {
     otpStore[email] = { otp, expires: Date.now() + 10 * 60 * 1000, userData: { name, email, password, department, role: req.body.role || 'student' } };
 
     let emailSent = false;
-    try { await sendOTP(email, otp); emailSent = true; } catch (e) { console.log(`\n=============================\nOTP for ${email}: ${otp}\n=============================\n`); }
+    try { 
+      await sendOTP(email, otp); 
+      emailSent = true; 
+    } catch (e) { 
+      console.error('Email send failed:', e.message);
+      console.log(`OTP for ${email}: ${otp}`);
+    }
 
     res.json({
       message: emailSent ? 'OTP sent to your email' : 'OTP generated (check server console)',

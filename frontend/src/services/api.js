@@ -14,7 +14,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 && !err.config.url.includes('/auth/me')) {
       localStorage.removeItem('vlab_token');
       localStorage.removeItem('vlab_user');
       window.location.href = '/';
@@ -62,6 +62,8 @@ export const sessionAPI = {
   join: (token) => api.get(`/sessions/join/${token}`),
   submitLab: (data) => api.post('/sessions/submit-lab', data),
   submitQuiz: (data) => api.post('/sessions/submit-quiz', data),
+  updateViolations: (data) => api.post('/sessions/violations', data),
+  updateViolations: (data) => api.post('/sessions/violations', data),
 };
 
 export const userAPI = {
